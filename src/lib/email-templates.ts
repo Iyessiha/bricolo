@@ -14,19 +14,19 @@ const when = (iso: string) => {
 
 const btn = (label: string, href: string, boost = false) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td style="background:${boost ? ORANGE : BLUE};border-radius:8px">
-   <a href="${href}" style="display:inline-block;padding:13px 22px;color:#fff;font-weight:700;text-decoration:none;font-size:15px">${esc(label)}</a></td></tr></table>`;
+   <a href="${href}" style="display:inline-block;padding:13px 22px;color:#fff;font-weight:700;text-decoration:none;font-size:16px;line-height:1.2">${esc(label)}</a></td></tr></table>`;
 
 type Mail = { subject: string; html: string; text: string };
-function layout(o: { subject: string; pre: string; title: string; body: string; unsub?: string }): Mail {
+function layout(o: { subject: string; pre: string; title: string; body: string; unsub?: string; sign?: boolean }): Mail {
   const foot = o.unsub
     ? `Vous recevez ce message car vous avez un profil sur Bricolo. <a href="${o.unsub}" style="color:${MUTED}">Se désabonner des messages marketing</a>.`
-    : `Message automatique envoyé par Bricolo suite à une action sur votre compte.`;
-  const html = `<!doctype html><html lang="fr"><body style="margin:0;background:${BG};font-family:Arial,Helvetica,sans-serif;color:${INK}">
+    : `Message envoyé par Bricolo suite à une action sur votre compte. Besoin d'aide ? Répondez à ce message ou écrivez à <a href="mailto:contact@monbricolo.com" style="color:${MUTED}">contact@monbricolo.com</a>.`;
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(o.subject)}</title></head><body style="margin:0;background:${BG};font-family:Arial,Helvetica,sans-serif;color:${INK}">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.pre)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG}"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden">
 <tr><td style="background:${BLUE};padding:16px 28px"><img src="${siteUrl()}/email/logo-bricolo-blanc.png" width="98" height="32" alt="Bricolo" style="display:block;border:0;outline:none;color:#fff;font-size:22px;font-weight:700;font-family:Arial,Helvetica,sans-serif"></td></tr>
-<tr><td style="padding:28px 28px 8px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:${INK}">${esc(o.title)}</h1>${o.body}</td></tr>
+<tr><td style="padding:28px 28px 8px;font-size:16px"><h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:${INK}">${esc(o.title)}</h1>${o.body}${o.sign === false ? "" : `<p style="margin:8px 0 16px;color:${MUTED}">L'équipe Bricolo</p>`}</td></tr>
 <tr><td style="padding:16px 28px 26px;border-top:1px solid #e3e7f0;font-size:12px;line-height:1.5;color:${MUTED}">${foot}<br>Bricolo · artisans de confiance en Afrique de l'Ouest francophone</td></tr>
 </table></td></tr></table></body></html>`;
   const text = html.replace(/<span[\s\S]*?<\/span>/, "").replace(/<a [^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, "$2 : $1")
@@ -56,6 +56,7 @@ export const profileReceived = (name: string) => layout({
   subject: "Votre dossier Bricolo est en cours de vérification", pre: "Nous vérifions votre identité, réponse sous 24 à 48 h.",
   title: `Merci ${name}, votre dossier est bien reçu`,
   body: p("Notre équipe vérifie votre pièce d'identité et votre profil. Vous recevrez un e-mail dès que votre profil est en ligne, en général sous 24 à 48 heures.") +
+    p("Si un document est illisible ou incomplet, nous vous l'indiquons dans un e-mail avec la raison : vous pourrez alors le renvoyer en quelques minutes.") +
     p("Vos documents ne sont jamais montrés aux clients : seule l'administration peut les consulter.") +
     p("Une question ? Écrivez-nous depuis « Contacter Bricolo » dans votre espace, ou à contact@monbricolo.com.") +
     guide("En attendant, préparez votre fiche : c'est elle qui vous fera gagner des clients. Voici comment la réussir.") +
@@ -77,7 +78,9 @@ export const profileDecision = (name: string, approved: boolean, artisanId: stri
     title: "Votre profil n'a pas pu être validé",
     body: p(`Bonjour ${name}, nous n'avons pas pu valider votre profil pour le moment.`) +
       (reason ? `<blockquote style="margin:0 0 16px;padding:12px 16px;background:${BG};border-left:4px solid ${ORANGE};line-height:1.6"><b>Motif :</b> ${esc(reason)}</blockquote>` : "") +
-      p("Corrigez le point indiqué et renvoyez votre dossier : cela prend quelques minutes. Vous pouvez aussi répondre à ce message pour en discuter.") +
+      p("Corrigez le point indiqué et renvoyez votre dossier : cela prend quelques minutes. Les documents précédents sont remplacés par les nouveaux.") +
+      p("Pour être accepté du premier coup : photographiez la pièce entière, bien à plat, en pleine lumière, sans reflet ni doigt devant le texte ; sur le selfie, votre visage et la pièce doivent être bien visibles.") +
+      p("Une question ? Répondez à ce message, nous vous aidons.") +
       btn("Corriger mon dossier", `${siteUrl()}/activation`),
   });
 
@@ -166,22 +169,27 @@ export const proRecap = (o: { name: string; trial: boolean; endsAt: string; vues
 export const documentsReminder = (name: string) => layout({
   subject: "Finalisez votre profil Bricolo : il manque vos documents", pre: "Photo et pièce d'identité requises pour être en ligne.",
   title: `${name}, votre profil n'est pas encore en ligne`,
-  body: p("Pour activer votre profil, nous devons vérifier votre identité : une photo de vous, votre pièce d'identité et un selfie avec cette pièce. Comptez cinq minutes, depuis votre téléphone.") +
-    btn("Envoyer mes documents", `${siteUrl()}/activation`),
+  body: p("Pour mettre votre profil en ligne, nous devons vérifier votre identité. Il vous reste à envoyer :") +
+    p("1. Une photo de vous (votre visage ou votre logo)\n2. Votre pièce d'identité : carte d'identité, passeport, permis ou carte consulaire\n3. Un selfie où vous tenez cette pièce") +
+    p("Comptez cinq minutes, depuis votre téléphone. Vos documents ne sont jamais montrés aux clients : seule l'équipe Bricolo les consulte. Réponse sous 24 à 48 heures.") +
+    btn("Envoyer mes documents", `${siteUrl()}/activation`) +
+    p("Un souci pour envoyer vos photos ? Répondez à ce message, nous vous aidons."),
 });
 
 /* ───────── Marketing (avec désabonnement) ───────── */
 export const completeProfileNudge = (unsub: string) => layout({
   subject: "Terminez votre profil Bricolo", pre: "Il ne manque que quelques informations.", unsub,
   title: "Il ne manque plus grand-chose",
-  body: p("Vous avez créé votre compte Bricolo mais votre fiche n'est pas encore en ligne. Ajoutez votre métier, vos zones et votre téléphone : cela prend deux minutes, et les clients de votre pays pourront vous trouver.") +
+  body: p("Vous avez créé votre compte Bricolo, mais votre fiche n'existe pas encore : les clients ne peuvent pas vous trouver.") +
+    p("Ajoutez votre métier, vos zones et votre numéro de téléphone : cela prend deux minutes, et c'est gratuit.") +
     btn("Terminer mon profil", `${siteUrl()}/tableau-de-bord`),
 });
 
 export const firstBoostNudge = (name: string, unsub: string) => layout({
-  subject: "Passez en tête des résultats de votre métier", pre: "À partir de 500 FCFA pour 24 h.", unsub,
+  subject: "Faites-vous remarquer par plus de clients", pre: "Les boosts sont facultatifs : à vous de voir.", unsub,
   title: `${name}, faites-vous remarquer`,
-  body: p("Votre profil est en ligne. Avec un boost, vous passez en tête des résultats de votre métier dans votre zone, ou à la une de l'accueil. Les prix démarrent à 500 FCFA pour 24 heures, payables en Mobile Money.") +
+  body: p("Votre profil est en ligne. Avec un boost, vous pouvez apparaître en tête des résultats de votre métier dans votre zone, ou à la une de l'accueil, avec la mention « ⭐ Mis en avant ».") +
+    p("C'est facultatif et payable en Mobile Money. Les durées et les tarifs sont affichés avant tout paiement.") +
     btn("Découvrir les boosts", `${siteUrl()}/boosts`, true),
 });
 
